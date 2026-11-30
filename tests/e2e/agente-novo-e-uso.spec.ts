@@ -47,7 +47,7 @@ test.beforeEach(async ({ page }) => {
 
 test.describe("Criar um agente pela tela", () => {
   test("o formulário abre e diz o que falta antes de deixar criar", async ({ page }) => {
-    await page.goto("/app/ai/agents/new");
+    await page.goto("/app/ai/agents/new?modelo=em-branco");
     await expect(page.getByRole("heading", { name: /novo agent/i })).toBeVisible();
 
     // O botão nasce bloqueado: a tela não deixa criar um agente pela metade.
@@ -81,7 +81,7 @@ test.describe("Criar um agente pela tela", () => {
   test("preencho como uma pessoa faria e o agente nasce, com as capacidades que liguei", async ({
     page,
   }) => {
-    await page.goto("/app/ai/agents/new");
+    await page.goto("/app/ai/agents/new?modelo=em-branco");
     const nome = `Recepção da Clínica ${Date.now()}`;
 
     await page.locator("#name").fill(nome);
@@ -144,7 +144,7 @@ test.describe("Criar um agente pela tela", () => {
   test("a tela oferece caminho para o que ela exige, sem exigir que o usuário adivinhe", async ({
     page,
   }) => {
-    await page.goto("/app/ai/agents/new");
+    await page.goto("/app/ai/agents/new?modelo=em-branco");
     await expect(page.getByRole("heading", { name: /novo agent/i })).toBeVisible();
 
     // ⚠️ O QUE ESTE CASO NÃO CONSEGUE MEDIR, declarado em vez de fingido: o
