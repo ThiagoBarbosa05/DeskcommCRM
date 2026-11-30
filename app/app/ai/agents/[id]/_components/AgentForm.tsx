@@ -510,7 +510,6 @@ function temConfiguracaoAvancada(version: AgentVersionRow | null | undefined): b
     version.proposal_ai_draft_enabled === false ||
     version.handoff_legal_enabled === false ||
     version.operator_enabled ||
-    version.tool_ids.length > 0 ||
     version.skill_names != null ||
     version.trigger_config !== null ||
     version.followup?.enabled === true
@@ -587,7 +586,7 @@ export function AgentForm(props: Props) {
     const alvo: Record<ItemDeProntidao, string> = {
       nome: "simple-agent-name",
       instrucoes: "simple-system-prompt",
-      numero: "simple-channel-session",
+      numero: "channel_session_id",
       fontes: "simple-fontes",
       pessoa: "simple-handoff-enabled",
       publicado: "simple-agent-name",
@@ -1015,6 +1014,232 @@ export function AgentForm(props: Props) {
     return <Badge variant="outline">{t("Sem versão")}</Badge>;
   })();
 
+  // Seções que aparecem nos DOIS modos (simples e avançado): um elemento só,
+  // renderizado em um lugar de cada vez — o avançado e o simples nunca montam juntos.
+  const secaoInteligencia = (
+    <>
+    {/* Provider + credential + model */}
+    <Card className="space-y-3 p-4">
+      <h3 className="text-sm font-medium">{t("A inteligência que ele usa")}</h3>
+      <div className="space-y-1">
+        <Label htmlFor="provider">{t("Empresa de inteligência artificial")}</Label>
+        <Select
+          value={form.provider}
+          onValueChange={(v) => changeProvider(v as Provider)}
+          disabled={disabled}
+        >
+          <SelectTrigger id="provider">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {/*
+            Derivado de PROVEDORES, nunca escrito à mão: esta lista tinha
+            três itens fixos enquanto o sistema executava quatro, e a
+            OpenRouter — a opção [1] do instalador — não aparecia. Um
+            agente publicado nela abria com o campo em BRANCO, porque
+            nenhum item casava com o valor, e o primeiro save silencioso
+            trocava o provedor do dono por outro.
+          */}
+            {/*
+            Só o que a instalação oferece — mais o provedor já gravado,
+            para o campo não abrir em branco (o mesmo defeito acima); a
+            gravação é que recusa um desligado.
+          */}
+            {PROVEDORES.filter(
+              (p) =>
+                (props.provedoresOferecidos ?? SEM_A_ASSINATURA).includes(p.id) ||
+                p.id === form.provider,
+            ).map((p) => (
+              <SelectItem key={p.id} value={p.id}>
+                {p.rotulo}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
+    
+      <ModelPicker
+        provider={form.provider}
+        value={form.model}
+        onChange={(modelId) => patch({ model: modelId })}
+        disabled={disabled}
+        id="model"
+      />
+      {validation.model ? (
+        <p className="text-xs text-destructive">{validation.model}</p>
+      ) : null}
+    
+      <CredentialPicker
+        provider={form.provider}
+        credentials={props.credentials}
+        value={form.credential_id}
+        onChange={(id) => patch({ credential_id: id })}
+        disabled={disabled}
+        id="credential_id"
+        instalacaoTemChave={(props.provedoresDaInstalacao ?? []).includes(form.provider)}
+      />
+      {validation.credential_id ? (
+        <p className="text-xs text-destructive">{validation.credential_id}</p>
+      ) : null}
+      {cred && credSt && credSt !== "validated" ? (
+        <p className="text-xs text-amber-600 dark:text-amber-400">
+          {t("Credencial selecionada está com status")} {t(STATUS_LABEL[credSt])}
+          {t(". Publish bloqueado até validar.")}
+        </p>
+      ) : null}
+    </Card>
+    </>
+  );
+  const secaoNumero = (
+    <>
+    {/* WhatsApp session */}
+    <Card className="space-y-3 p-4">
+      <h3 className="text-sm font-medium">{t("Por qual número ele atende")}</h3>
+      {props.routerMembership && (
+        <div className="flex items-start gap-2 rounded-md bg-accent-soft p-3 text-xs text-text-muted">
+          <Info className="mt-0.5 shrink-0" aria-hidden />
+          <p>
+            {t("Este agente é acionado pelo roteador")}{" "}
+            <Link
+              href={`/app/ai/routers/${props.routerMembership.routerId}`}
+              className="font-medium underline underline-offset-2"
+            >
+              «{props.routerMembership.routerName}»
+            </Link>{" "}
+            {t(
+              "— a publicação usa o canal do roteador, sem número próprio neste especialista.",
+            )}
+          </p>
+        </div>
+      )}
+      <div className="space-y-1">
+        <Label htmlFor="channel_session_id">{t("Número conectado")}</Label>
+        <Select
+          value={form.channel_session_id || undefined}
+          onValueChange={(v) => patch({ channel_session_id: v })}
+          disabled={disabled}
+        >
+          <SelectTrigger id="channel_session_id">
+            <SelectValue placeholder={t("Selecione um número")} />
+          </SelectTrigger>
+          <SelectContent>
+            {props.channelSessions.map((s) => (
+              <SelectItem key={s.id} value={s.id}>
+                {/*
+                O estado vinha CRU daqui — a opção lia "org_2dd5e6ea ·
+                STARTING", juntando o identificador interno da sessão com
+                o enum em inglês do banco. O nome agora nunca é o
+                identificador (ver `nomeDoCanal`), e o estado passa pela
+                mesma tradução que a tela de Conexões usa.
+              */}
+                {s.display_name}
+                {s.phone_number ? ` · ${s.phone_number}` : ""} ·{" "}
+                {rotuloDoEstadoDoCanal(s.status, t)}
+              </SelectItem>
+            ))}
+            {props.channelSessions.length === 0 ? (
+              <SelectItem value="__none__" disabled>
+                {t("Nenhum número conectado")}
+              </SelectItem>
+            ) : null}
+          </SelectContent>
+        </Select>
+        <AvisoDoModoDeTeste aviso={avisoDoCanal} podeConfigurar={!readOnly} />
+        {/*
+        NÃO é erro: é o estado normal de quem ainda não pareou o aparelho.
+        Antes, esta linha era vermelha e vinha de `validation`, que também
+        travava o botão de salvar — o dono de uma instalação nova escrevia
+        o prompt inteiro e não conseguia guardar nada.
+      */}
+        {!form.channel_session_id && !props.routerMembership ? (
+          <p className="text-xs text-muted-foreground">
+            {props.channelSessions.length === 0 ? (
+              <>
+                {t("Nenhum número conectado ainda — o rascunho salva sem ele.")}{" "}
+                <Link
+                  href="/app/connections"
+                  className="font-medium text-foreground underline underline-offset-4"
+                >
+                  {t("Conectar WhatsApp")}
+                </Link>{" "}
+                {t("para poder publicar.")}
+              </>
+            ) : (
+              t(
+                "Escolha o número para poder publicar. Sem ele, o rascunho salva mas não atende.",
+              )
+            )}
+          </p>
+        ) : null}
+      </div>
+    </Card>
+    </>
+  );
+  const secaoEstilo = (
+    <>
+    {/* Estilo de resposta (split de mensagens — Onda 4) */}
+    <Card className="space-y-3 p-4">
+      <h3 className="text-sm font-medium">{t("Estilo de resposta")}</h3>
+      <div className="flex items-center gap-2">
+        <Switch
+          id="split_messages"
+          checked={form.split_messages}
+          onCheckedChange={(v) => patch({ split_messages: v })}
+          disabled={disabled}
+        />
+        <Label htmlFor="split_messages">
+          {t("Responder em várias mensagens curtas (como uma pessoa digita)")}
+        </Label>
+      </div>
+      <p className="text-xs text-muted-foreground">
+        {t(
+          "Em vez de um bloco único, a resposta sai em bolhas separadas, espaçadas pelo mesmo ritmo anti-banimento do envio. O agente também é instruído a escrever em parágrafos curtos.",
+        )}
+      </p>
+      {form.split_messages ? (
+        <div className="space-y-1">
+          <Label htmlFor="split_max_chars">{t("Tamanho máximo por bolha (80–4000)")}</Label>
+          <Input
+            id="split_max_chars"
+            type="number"
+            min={80}
+            max={4000}
+            step={20}
+            value={form.split_max_chars}
+            onChange={(e) => patch({ split_max_chars: Number(e.target.value) })}
+            disabled={disabled}
+            aria-invalid={!!validation.split_max_chars}
+          />
+          {validation.split_max_chars ? (
+            <p className="text-xs text-destructive">{validation.split_max_chars}</p>
+          ) : null}
+        </div>
+      ) : null}
+    </Card>
+    </>
+  );
+  const secaoCapacidades = (
+    <>
+    {/* Capacidades */}
+    <Card className="space-y-2 p-4">
+      <h3 className="text-sm font-medium">{t("O que o agente pode fazer")}</h3>
+      <p className="text-xs text-muted-foreground">
+        {t(
+          "Ligue por jornada de trabalho. O agente só consegue fazer o que estiver ligado aqui — e o que estiver ligado, ele fará sozinho durante o atendimento.",
+        )}
+      </p>
+      <ToolPicker
+        value={form.tool_ids}
+        onChange={(ids) => patch({ tool_ids: ids })}
+        disabled={disabled}
+      />
+      {validation.tool_ids ? (
+        <p className="text-xs text-destructive">{validation.tool_ids}</p>
+      ) : null}
+    </Card>
+    </>
+  );
+
   return (
     <div className="flex flex-col gap-4">
       {/* Header */}
@@ -1283,26 +1508,6 @@ export function AgentForm(props: Props) {
                     maxLength={2000}
                   />
                 </div>
-                <div className="space-y-1">
-                  <Label htmlFor="simple-channel-session">{t("Número conectado")}</Label>
-                  <Select
-                    value={form.channel_session_id || undefined}
-                    onValueChange={(v) => patch({ channel_session_id: v })}
-                    disabled={disabled}
-                  >
-                    <SelectTrigger id="simple-channel-session">
-                      <SelectValue placeholder={t("Selecione um número")} />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {props.channelSessions.map((session) => (
-                        <SelectItem key={session.id} value={session.id}>
-                          {session.display_name}
-                          {session.phone_number ? ` · ${session.phone_number}` : ""}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
               </Card>
               <Card className="space-y-3 p-4">
                 <h3 className="text-sm font-medium">{t("Instruções")}</h3>
@@ -1320,6 +1525,8 @@ export function AgentForm(props: Props) {
                   <p className="text-xs text-destructive">{validation.system_prompt}</p>
                 ) : null}
               </Card>
+              {secaoInteligencia}
+              {secaoNumero}
               <div id="simple-fontes" tabIndex={-1} className="space-y-4" data-testid="de-onde-tira-as-respostas">
                 <h3 className="text-sm font-medium">{t("De onde tira as respostas")}</h3>
                 <BasesDoAgente
@@ -1374,6 +1581,8 @@ export function AgentForm(props: Props) {
                   </Label>
                 </div>
               </Card>
+              {secaoEstilo}
+              <div className="col-span-full">{secaoCapacidades}</div>
             </div>
           ) : null}
         </div>
@@ -1460,158 +1669,9 @@ export function AgentForm(props: Props) {
               </div>
             </Card>
 
-            {/* Provider + credential + model */}
-            <Card className="space-y-3 p-4">
-              <h3 className="text-sm font-medium">{t("A inteligência que ele usa")}</h3>
-              <div className="space-y-1">
-                <Label htmlFor="provider">{t("Empresa de inteligência artificial")}</Label>
-                <Select
-                  value={form.provider}
-                  onValueChange={(v) => changeProvider(v as Provider)}
-                  disabled={disabled}
-                >
-                  <SelectTrigger id="provider">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {/*
-                    Derivado de PROVEDORES, nunca escrito à mão: esta lista tinha
-                    três itens fixos enquanto o sistema executava quatro, e a
-                    OpenRouter — a opção [1] do instalador — não aparecia. Um
-                    agente publicado nela abria com o campo em BRANCO, porque
-                    nenhum item casava com o valor, e o primeiro save silencioso
-                    trocava o provedor do dono por outro.
-                  */}
-                    {/*
-                    Só o que a instalação oferece — mais o provedor já gravado,
-                    para o campo não abrir em branco (o mesmo defeito acima); a
-                    gravação é que recusa um desligado.
-                  */}
-                    {PROVEDORES.filter(
-                      (p) =>
-                        (props.provedoresOferecidos ?? SEM_A_ASSINATURA).includes(p.id) ||
-                        p.id === form.provider,
-                    ).map((p) => (
-                      <SelectItem key={p.id} value={p.id}>
-                        {p.rotulo}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
+            {secaoInteligencia}
 
-              <ModelPicker
-                provider={form.provider}
-                value={form.model}
-                onChange={(modelId) => patch({ model: modelId })}
-                disabled={disabled}
-                id="model"
-              />
-              {validation.model ? (
-                <p className="text-xs text-destructive">{validation.model}</p>
-              ) : null}
-
-              <CredentialPicker
-                provider={form.provider}
-                credentials={props.credentials}
-                value={form.credential_id}
-                onChange={(id) => patch({ credential_id: id })}
-                disabled={disabled}
-                id="credential_id"
-                instalacaoTemChave={(props.provedoresDaInstalacao ?? []).includes(form.provider)}
-              />
-              {validation.credential_id ? (
-                <p className="text-xs text-destructive">{validation.credential_id}</p>
-              ) : null}
-              {cred && credSt && credSt !== "validated" ? (
-                <p className="text-xs text-amber-600 dark:text-amber-400">
-                  {t("Credencial selecionada está com status")} {t(STATUS_LABEL[credSt])}
-                  {t(". Publish bloqueado até validar.")}
-                </p>
-              ) : null}
-            </Card>
-
-            {/* WhatsApp session */}
-            <Card className="space-y-3 p-4">
-              <h3 className="text-sm font-medium">{t("Por qual número ele atende")}</h3>
-              {props.routerMembership && (
-                <div className="flex items-start gap-2 rounded-md bg-accent-soft p-3 text-xs text-text-muted">
-                  <Info className="mt-0.5 shrink-0" aria-hidden />
-                  <p>
-                    {t("Este agente é acionado pelo roteador")}{" "}
-                    <Link
-                      href={`/app/ai/routers/${props.routerMembership.routerId}`}
-                      className="font-medium underline underline-offset-2"
-                    >
-                      «{props.routerMembership.routerName}»
-                    </Link>{" "}
-                    {t(
-                      "— a publicação usa o canal do roteador, sem número próprio neste especialista.",
-                    )}
-                  </p>
-                </div>
-              )}
-              <div className="space-y-1">
-                <Label htmlFor="channel_session_id">{t("Número conectado")}</Label>
-                <Select
-                  value={form.channel_session_id || undefined}
-                  onValueChange={(v) => patch({ channel_session_id: v })}
-                  disabled={disabled}
-                >
-                  <SelectTrigger id="channel_session_id">
-                    <SelectValue placeholder={t("Selecione um número")} />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {props.channelSessions.map((s) => (
-                      <SelectItem key={s.id} value={s.id}>
-                        {/*
-                        O estado vinha CRU daqui — a opção lia "org_2dd5e6ea ·
-                        STARTING", juntando o identificador interno da sessão com
-                        o enum em inglês do banco. O nome agora nunca é o
-                        identificador (ver `nomeDoCanal`), e o estado passa pela
-                        mesma tradução que a tela de Conexões usa.
-                      */}
-                        {s.display_name}
-                        {s.phone_number ? ` · ${s.phone_number}` : ""} ·{" "}
-                        {rotuloDoEstadoDoCanal(s.status, t)}
-                      </SelectItem>
-                    ))}
-                    {props.channelSessions.length === 0 ? (
-                      <SelectItem value="__none__" disabled>
-                        {t("Nenhum número conectado")}
-                      </SelectItem>
-                    ) : null}
-                  </SelectContent>
-                </Select>
-                <AvisoDoModoDeTeste aviso={avisoDoCanal} podeConfigurar={!readOnly} />
-                {/*
-                NÃO é erro: é o estado normal de quem ainda não pareou o aparelho.
-                Antes, esta linha era vermelha e vinha de `validation`, que também
-                travava o botão de salvar — o dono de uma instalação nova escrevia
-                o prompt inteiro e não conseguia guardar nada.
-              */}
-                {!form.channel_session_id && !props.routerMembership ? (
-                  <p className="text-xs text-muted-foreground">
-                    {props.channelSessions.length === 0 ? (
-                      <>
-                        {t("Nenhum número conectado ainda — o rascunho salva sem ele.")}{" "}
-                        <Link
-                          href="/app/connections"
-                          className="font-medium text-foreground underline underline-offset-4"
-                        >
-                          {t("Conectar WhatsApp")}
-                        </Link>{" "}
-                        {t("para poder publicar.")}
-                      </>
-                    ) : (
-                      t(
-                        "Escolha o número para poder publicar. Sem ele, o rascunho salva mas não atende.",
-                      )
-                    )}
-                  </p>
-                ) : null}
-              </div>
-            </Card>
+            {secaoNumero}
 
             {/* Limits */}
             <Card className="space-y-3 p-4">
@@ -1816,45 +1876,7 @@ export function AgentForm(props: Props) {
               ) : null}
             </Card>
 
-            {/* Estilo de resposta (split de mensagens — Onda 4) */}
-            <Card className="space-y-3 p-4">
-              <h3 className="text-sm font-medium">{t("Estilo de resposta")}</h3>
-              <div className="flex items-center gap-2">
-                <Switch
-                  id="split_messages"
-                  checked={form.split_messages}
-                  onCheckedChange={(v) => patch({ split_messages: v })}
-                  disabled={disabled}
-                />
-                <Label htmlFor="split_messages">
-                  {t("Responder em várias mensagens curtas (como uma pessoa digita)")}
-                </Label>
-              </div>
-              <p className="text-xs text-muted-foreground">
-                {t(
-                  "Em vez de um bloco único, a resposta sai em bolhas separadas, espaçadas pelo mesmo ritmo anti-banimento do envio. O agente também é instruído a escrever em parágrafos curtos.",
-                )}
-              </p>
-              {form.split_messages ? (
-                <div className="space-y-1">
-                  <Label htmlFor="split_max_chars">{t("Tamanho máximo por bolha (80–4000)")}</Label>
-                  <Input
-                    id="split_max_chars"
-                    type="number"
-                    min={80}
-                    max={4000}
-                    step={20}
-                    value={form.split_max_chars}
-                    onChange={(e) => patch({ split_max_chars: Number(e.target.value) })}
-                    disabled={disabled}
-                    aria-invalid={!!validation.split_max_chars}
-                  />
-                  {validation.split_max_chars ? (
-                    <p className="text-xs text-destructive">{validation.split_max_chars}</p>
-                  ) : null}
-                </div>
-              ) : null}
-            </Card>
+            {secaoEstilo}
 
             {/* Voz (plano de voz, Fase 7) */}
             <Card className="space-y-3 p-4">
@@ -1928,23 +1950,7 @@ export function AgentForm(props: Props) {
               />
             )}
 
-            {/* Capacidades */}
-            <Card className="space-y-2 p-4">
-              <h3 className="text-sm font-medium">{t("O que o agente pode fazer")}</h3>
-              <p className="text-xs text-muted-foreground">
-                {t(
-                  "Ligue por jornada de trabalho. O agente só consegue fazer o que estiver ligado aqui — e o que estiver ligado, ele fará sozinho durante o atendimento.",
-                )}
-              </p>
-              <ToolPicker
-                value={form.tool_ids}
-                onChange={(ids) => patch({ tool_ids: ids })}
-                disabled={disabled}
-              />
-              {validation.tool_ids ? (
-                <p className="text-xs text-destructive">{validation.tool_ids}</p>
-              ) : null}
-            </Card>
+            {secaoCapacidades}
 
             {/* O acervo que este assistente consulta (0181). O MODO de leitura
               (#4358) é `config` do agente: grava por PATCH imediato, como o
