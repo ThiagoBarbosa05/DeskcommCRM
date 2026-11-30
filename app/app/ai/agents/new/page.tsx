@@ -7,6 +7,7 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { idsDosProvedoresOferecidos } from "@/lib/ai/pontos/provedores-oferecidos";
 import type { CredentialRow } from "@/hooks/ai/useCredentials";
+import type { MaterialDoAcervo } from "../[id]/_components/BasesDoAgente";
 
 import { lerAmbiente } from "@/lib/instalacao/ambiente";
 import { fusoUtilizavel } from "@/lib/tempo/fusos";
@@ -48,7 +49,7 @@ export default async function NewAgentPage({
   }
 
   const supabase = await createClient();
-  const [orgRes, credentialsRes, channelSessions] = await Promise.all([
+  const [orgRes, credentialsRes, channelSessions, acervoRes] = await Promise.all([
     // O provedor que a organização JÁ usa: sem ele, o agente novo nascia
     // `anthropic` e o formulário pedia "Cadastrar credencial anthropic" para
     // quem só tem chave da OpenAI.
@@ -58,6 +59,15 @@ export default async function NewAgentPage({
       .select(CREDENTIAL_COLUMNS)
       .eq("organization_id", activeOrg.orgId),
     listSelectableChannels(supabase, activeOrg.orgId),
+    // O acervo vem com a página, como na edição: sem ele a criação dizia
+    // "nenhum material" a quem já tinha documento pronto, e o modelo escolhido
+    // nascia sem poder marcar de onde tirar as respostas.
+    supabase
+      .from("ai_knowledge_sources")
+      .select("id, name, source_type, chunks_count, last_index_status, is_active")
+      .eq("organization_id", activeOrg.orgId)
+      .eq("is_active", true)
+      .order("created_at", { ascending: true }),
   ]);
 
   const credentials = (credentialsRes.data ?? []) as CredentialRow[];
@@ -74,6 +84,7 @@ export default async function NewAgentPage({
         provedoresOferecidos={await idsDosProvedoresOferecidos(createAdminClient())}
         provedorPadrao={llmDaOrg?.provider}
         channelSessions={channelSessions}
+        materiais={(acervoRes.data ?? []) as unknown as MaterialDoAcervo[]}
         skills={await skillsDisponiveis(createAdminClient(), activeOrg.orgId)}
         organizationTimezone={fusoUtilizavel(activeOrg.timezone)}
       />
