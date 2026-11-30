@@ -83,6 +83,7 @@ import {
   versionCreateSchema,
   agentMcpCreateSchema,
   agentMcpPatchSchema,
+  triggerConfigSchema,
 } from "@/lib/ai/agents/validation";
 import type { SelectableChannel as ChannelSessionLite } from "@/lib/channels/selectable";
 import type { AgentRow } from "@/hooks/ai/useAgent";
@@ -494,6 +495,28 @@ function payloadQueSeraGravado(s: FormState) {
   };
 }
 
+/** JSON com as chaves em ordem: o jsonb do banco não guarda a ordem em que o objeto foi escrito. */
+function jsonCanonico(v: unknown): string {
+  return JSON.stringify(v, (_k, x: unknown) =>
+    x && typeof x === "object" && !Array.isArray(x)
+      ? Object.fromEntries(Object.entries(x as Record<string, unknown>).sort(([p], [q]) => p.localeCompare(q)))
+      : x,
+  );
+}
+
+/**
+ * O disparo PADRÃO como o servidor o grava (`triggerConfigSchema` completa as
+ * listas vazias). Todo agente criado pela tela já nasce com ele gravado, então
+ * comparar com `null` acusava "ajustes avançados" em qualquer agente novo.
+ */
+const DISPARO_PADRAO_GRAVADO = jsonCanonico(triggerConfigSchema.parse(DEFAULT_TRIGGER));
+
+function disparoAlterado(gravado: unknown): boolean {
+  if (gravado == null) return false;
+  const lido = triggerConfigSchema.safeParse(gravado);
+  return !lido.success || jsonCanonico(lido.data) !== DISPARO_PADRAO_GRAVADO;
+}
+
 function temConfiguracaoAvancada(version: AgentVersionRow | null | undefined): boolean {
   if (!version) return false;
   return (
@@ -511,7 +534,7 @@ function temConfiguracaoAvancada(version: AgentVersionRow | null | undefined): b
     version.handoff_legal_enabled === false ||
     version.operator_enabled ||
     version.skill_names != null ||
-    version.trigger_config !== null ||
+    disparoAlterado(version.trigger_config) ||
     version.followup?.enabled === true
   );
 }
