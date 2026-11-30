@@ -138,7 +138,7 @@ test.describe("Ver as fotos que o cliente envia, por agente", () => {
     page,
   }) => {
     // O padrão de quem cria pela tela.
-    await page.goto("/app/ai/agents/new");
+    await page.goto("/app/ai/agents/new?modelo=em-branco");
     await expect(page.locator("#image_vision_enabled")).toHaveAttribute("aria-checked", "true");
 
     const nome = `E2E Fotos ${Date.now()}`;

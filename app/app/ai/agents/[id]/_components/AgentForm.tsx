@@ -70,6 +70,9 @@ import { SkillsDoAgente } from "./SkillsDoAgente";
 import type { SkillDisponivel } from "@/lib/ai/skills/skills-do-agente";
 import { FunisDoAgente, type CoberturaPorFunil, type NumeroDoAgente } from "./FunisDoAgente";
 import { PublishConfirmDialog } from "./PublishConfirmDialog";
+import { ProntoParaAtender } from "./ProntoParaAtender";
+import { prontidaoDoAgente, type ItemDeProntidao } from "@/lib/ai/agents/prontidao-do-agente";
+import type { PadroesDoModelo } from "@/lib/ai/agents/modelos-de-agente";
 import { ComandosDoCelular } from "./ComandosDoCelular";
 import { FraseDoAviso } from "./FraseDoAviso";
 import { ServidorExternoNoAtendimento } from "./ServidorExternoNoAtendimento";
@@ -178,6 +181,11 @@ interface EditProps extends BaseProps {
 
 interface CreateProps extends BaseProps {
   mode: "create";
+  /**
+   * O modelo escolhido no "Novo agente" (`lib/ai/agents/modelos-de-agente.ts`).
+   * Só preenche o estado inicial: o save é o mesmo de sempre.
+   */
+  modelo?: { nome: string; instrucoes: string | null; padroes: PadroesDoModelo };
 }
 
 type Props = (EditProps | CreateProps) & {
@@ -526,12 +534,20 @@ export function AgentForm(props: Props) {
       const ref = props.base ?? props.draft ?? props.published;
       return buildState({ agent: props.agent, version: ref, t });
     }
-    return buildState({
+    const vazio = buildState({
       version: null,
       t,
       provedorPadrao: props.provedorPadrao,
       provedoresOferecidos: props.provedoresOferecidos,
     });
+    const modelo = props.mode === "create" ? props.modelo : undefined;
+    if (!modelo) return vazio;
+    return {
+      ...vazio,
+      ...modelo.padroes,
+      name: modelo.nome || vazio.name,
+      system_prompt: modelo.instrucoes ?? vazio.system_prompt,
+    };
   }, [isEdit, props, t]);
 
   const [form, setForm] = React.useState<FormState>(baseline);
@@ -566,6 +582,24 @@ export function AgentForm(props: Props) {
       setModoAvancado(false);
     }
   }, []);
+  /** "Resolver" do quadro de prontidão: volta ao modo simples e leva ao campo. */
+  function irParaItem(item: ItemDeProntidao) {
+    const alvo: Record<ItemDeProntidao, string> = {
+      nome: "simple-agent-name",
+      instrucoes: "simple-system-prompt",
+      numero: "simple-channel-session",
+      fontes: "simple-fontes",
+      pessoa: "simple-handoff-enabled",
+      publicado: "simple-agent-name",
+    };
+    setPapel("conversa");
+    alterarModoAvancado(false);
+    window.requestAnimationFrame(() => {
+      const el = document.getElementById(alvo[item]);
+      el?.scrollIntoView({ behavior: "smooth", block: "center" });
+      el?.focus({ preventScroll: true });
+    });
+  }
   function alterarModoAvancado(avancado: boolean) {
     setModoAvancado(avancado);
     try {
@@ -1167,6 +1201,22 @@ export function AgentForm(props: Props) {
               {modoAvancado ? t("Usar modo simples") : t("Abrir configurações avançadas")}
             </Button>
           </div>
+          {!readOnly ? (
+            <ProntoParaAtender
+              itens={prontidaoDoAgente({
+                nome: form.name,
+                instrucoes: form.system_prompt,
+                instrucoesPadrao: t("Você é um atendente. Responda de forma educada e clara, em pt-BR."),
+                numero: form.channel_session_id,
+                numerosDoRoteador: props.numerosDoRoteador?.length ?? 0,
+                basesDeConhecimento: form.knowledge_source_ids.length,
+                ferramentas: form.tool_ids.length,
+                chamaPessoa: form.handoff_tool_enabled,
+                publicado: props.mode === "edit" ? props.published != null : null,
+              })}
+              onIrPara={irParaItem}
+            />
+          ) : null}
           {!modoAvancado ? (
             <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
               {isEdit && temConfiguracaoAvancada(props.base) ? (
@@ -1257,6 +1307,7 @@ export function AgentForm(props: Props) {
               <Card className="space-y-3 p-4">
                 <h3 className="text-sm font-medium">{t("Instruções")}</h3>
                 <Textarea
+                  id="simple-system-prompt"
                   value={form.system_prompt}
                   onChange={(e) => patch({ system_prompt: e.target.value })}
                   disabled={disabled}
@@ -1269,7 +1320,7 @@ export function AgentForm(props: Props) {
                   <p className="text-xs text-destructive">{validation.system_prompt}</p>
                 ) : null}
               </Card>
-              <div className="space-y-4" data-testid="de-onde-tira-as-respostas">
+              <div id="simple-fontes" tabIndex={-1} className="space-y-4" data-testid="de-onde-tira-as-respostas">
                 <h3 className="text-sm font-medium">{t("De onde tira as respostas")}</h3>
                 <BasesDoAgente
                   materiais={materiais}

@@ -12,7 +12,7 @@ import { lerAmbiente } from "@/lib/instalacao/ambiente";
 import { fusoUtilizavel } from "@/lib/tempo/fusos";
 import { skillsDisponiveis } from "@/lib/ai/skills/skills-do-agente";
 
-import { AgentForm } from "../[id]/_components/AgentForm";
+import { CriarAgente } from "./_components/CriarAgente";
 
 export const dynamic = "force-dynamic";
 
@@ -34,7 +34,12 @@ function provedoresDaInstalacao(): string[] {
     .map(([id]) => id);
 }
 
-export default async function NewAgentPage() {
+export default async function NewAgentPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ modelo?: string }>;
+}) {
+  const { modelo } = await searchParams;
   const user = await requireAuth();
   const activeOrg = await resolveActiveOrg(user);
   if (!activeOrg) redirect("/app");
@@ -62,8 +67,8 @@ export default async function NewAgentPage() {
 
   return (
     <div className="flex h-full flex-col gap-6 p-6">
-      <AgentForm
-        mode="create"
+      <CriarAgente
+        modeloInicial={modelo}
         credentials={credentials}
         provedoresDaInstalacao={provedoresDaInstalacao()}
         provedoresOferecidos={await idsDosProvedoresOferecidos(createAdminClient())}

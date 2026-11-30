@@ -255,7 +255,7 @@ test.describe("Jev — decisões rápidas, pela tela", () => {
       await page.getByTestId("provider-sentiment_classify").click();
       await seletorSemOJev(page);
 
-      await page.goto("/app/ai/agents/new");
+      await page.goto("/app/ai/agents/new?modelo=em-branco");
       await page.locator("#provider").click();
       await seletorSemOJev(page);
     });
