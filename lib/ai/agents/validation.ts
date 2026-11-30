@@ -27,7 +27,7 @@ export type Provider = (typeof PROVIDERS)[number];
 
 const UUID = z.string().uuid();
 
-const triggerConfigSchema = z
+export const triggerConfigSchema = z
   .object({
     events: z.array(z.enum(["message"])).default(["message"]),
     filters: z
