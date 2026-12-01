@@ -244,6 +244,46 @@ export const NAV_CATALOG = [
     group: "atendimento",
     sidebar: true,
   },
+  // ---- Atendimento › configurar: quem atende, como se divide e por qual número ----
+  // Ficavam espalhadas em Organização e Canais, e quem monta o atendimento
+  // precisava saber de antemão onde cada peça morava. Juntas aqui, logo abaixo do
+  // dia a dia. Equipe sem minRole (como antes: a aba de disponibilidade é de
+  // todos); Distribuição para gerente e Conexões para admin, como já eram.
+  {
+    href: "/app/team",
+    label: "Equipe",
+    description: "Quem trabalha aqui, com qual papel e quanta conversa cada um aguenta.",
+    icon: "UsersThree",
+    group: "atendimento",
+    sidebar: true,
+  },
+  {
+    // A porta que faltava (issue #144): rodízio de atendimento e restrição de
+    // visibilidade existiam inteiros no backend e não tinham NENHUMA tela — só
+    // dava para ligar com UPDATE à mão no banco.
+    href: "/app/settings/atendimento",
+    label: "Distribuição de atendimento",
+    description: "Quem recebe cada cliente novo, e o que cada atendente enxerga.",
+    icon: "UsersThree",
+    group: "atendimento",
+    sidebar: true,
+    minRole: "manager",
+  },
+  {
+    href: "/app/connections",
+    label: "Conexões",
+    // Cobre os DOIS caminhos desde o PR #105: número por QR e canal oficial da
+    // Meta (com os templates dele), cada um numa aba. A descrição cita "oficial"
+    // e "Meta" de propósito — é por esses nomes que se procura no ⌘K, e a busca
+    // varre a descrição além do rótulo.
+    description:
+      "Seus números de WhatsApp: por QR ou canal oficial da Meta, com saúde, reconexão e templates.",
+    icon: "PlugsConnected",
+    group: "atendimento",
+    minRole: "admin",
+    sidebar: true,
+    healthDot: true,
+  },
 
   // ---- CRM — o funil ----
   {
@@ -821,21 +861,6 @@ export const NAV_CATALOG = [
 
   // ---- Canais — por onde as mensagens entram e saem ----
   {
-    href: "/app/connections",
-    label: "Conexões",
-    // Cobre os DOIS caminhos desde o PR #105: número por QR e canal oficial da
-    // Meta (com os templates dele), cada um numa aba. A descrição cita "oficial"
-    // e "Meta" de propósito — é por esses nomes que se procura no ⌘K, e a busca
-    // varre a descrição além do rótulo.
-    description:
-      "Seus números de WhatsApp: por QR ou canal oficial da Meta, com saúde, reconexão e templates.",
-    icon: "PlugsConnected",
-    group: "canais",
-    minRole: "admin",
-    sidebar: true,
-    healthDot: true,
-  },
-  {
     // Módulo opcional (ADR-0002, #4227): a porta só existe depois que o dono da
     // instalação instala `amigo` em `/admin/modulos`. Mesmo filtro de cadências.
     href: "/app/integrations/amigo",
@@ -1134,26 +1159,6 @@ export const NAV_CATALOG = [
     icon: "DeviceMobile",
     group: "organizacao",
     section: "Sua conta",
-  },
-  {
-    href: "/app/team",
-    label: "Equipe",
-    description: "Quem trabalha aqui, com qual papel e quanta conversa cada um aguenta.",
-    icon: "UsersThree",
-    group: "organizacao",
-    section: "Sua empresa",
-  },
-  {
-    // A porta que faltava (issue #144): rodízio de atendimento e restrição de
-    // visibilidade existiam inteiros no backend e não tinham NENHUMA tela — só
-    // dava para ligar com UPDATE à mão no banco.
-    href: "/app/settings/atendimento",
-    label: "Distribuição de atendimento",
-    description: "Quem recebe cada cliente novo, e o que cada atendente enxerga.",
-    icon: "UsersThree",
-    group: "organizacao",
-    section: "Sua empresa",
-    minRole: "manager",
   },
   {
     // A tela da #3603. O prazo dos fluxos de etapa parada já se editava no
