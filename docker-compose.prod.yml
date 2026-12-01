@@ -299,6 +299,14 @@ services:
       # Reconectar. True retoma as que já existiam — não reloga, não pede QR.
       # Default do WAHA é False.
       WHATSAPP_RESTART_ALL_SESSIONS: "${WHATSAPP_RESTART_ALL_SESSIONS:-True}"
+      # Versão do WhatsApp Web que o motor NOWEB anuncia no login. Quando o
+      # WhatsApp passa a recusar a versão embutida na imagem, toda sessão cai em
+      # "Connection Failure" logo depois do "logging in..." e fica presa em
+      # STARTING, e ler o QR de novo não resolve. Preencher aqui troca a versão
+      # sem trocar a imagem. O WAHA só a usa se for MAIS NOVA que a embutida
+      # (NowebEngineConfigService.resolveWaVersion), então vazio, ou um valor
+      # esquecido depois de um bump da imagem, não piora nada.
+      WAHA_NOWEB_WA_VERSION: "${WAHA_NOWEB_WA_VERSION:-}"
     volumes:
       - waha-data:/app/.sessions          # sessões pareadas (QR) — perder = re-parear
       - waha-media:/app/.media
